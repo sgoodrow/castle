@@ -9,9 +9,24 @@ export class AddAdjustmentRevision extends RaidReportRevision<AdjustmentData> {
     raid.addAdjustment(adjustment);
   }
 
-  // an adjustment isn't attendance; it's added to OpenDKP on its own when the raid is uploaded
+  // an adjustment isn't attendance; it's added to OpenDKP on its own
   protected attendees() {
     return [];
+  }
+
+  // the upload sends the report's adjustments, so one approved after it goes to OpenDKP directly
+  protected changesUploadedRaid() {
+    return true;
+  }
+
+  protected async sendToUploadedRaid(
+    _raidId: number,
+    report: RaidReport,
+    adjustment: AdjustmentData
+  ) {
+    await openDkpService.addAdjustment(report.odkpAdjustment(adjustment));
+    const { player, value, reason } = adjustment;
+    return `Added ${player}'s ${value} DKP adjustment "${reason}" on OpenDKP.`;
   }
 
   protected async validateArgs() {

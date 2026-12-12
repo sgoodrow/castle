@@ -792,13 +792,9 @@ ${result}${code}${notIncluded}`,
     for (const tick of ticks) {
       if (tick.data.adjustments) {
         for (const adj of tick.data.adjustments) {
-          const adjustmentResult = await openDkpService.addAdjustment({
-            Character: { Name: adj.player },
-            Description: tick.note,
-            Name: adj.reason,
-            Value: adj.value,
-            Timestamp: moment.utc(ticks[0].uploadDate).toISOString(),
-          });
+          const adjustmentResult = await openDkpService.addAdjustment(
+            tick.odkpAdjustment(adj, ticks[0].uploadDate)
+          );
           odkpAdjustments.push(adjustmentResult);
         }
       }

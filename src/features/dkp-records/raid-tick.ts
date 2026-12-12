@@ -7,6 +7,7 @@ import { CreditData } from "./create/credit-parser";
 import { LootData } from "./raid-report";
 import { openDkpClientName } from "../../config";
 import { RaidValue } from "../../services/raidValuesService";
+import type { ODKPAdjustment } from "../../services/openDkpService";
 
 export const UPLOAD_DATE_FORMAT = "YYYY-MM-DD HH:mm";
 export const EVERYONE = "Everyone";
@@ -132,6 +133,17 @@ export class RaidTick {
         const response = await castledkp.createRaidFromTick(this, threadUrl);
         this.data.finished = true;
         return response;
+    }
+
+    /** The adjustment as OpenDKP takes it: noted with the tick, and dated like the raid it's on. */
+    public odkpAdjustment(adjustment: AdjustmentData, raidDate: string): ODKPAdjustment {
+        return {
+            Character: { Name: adjustment.player },
+            Description: this.note,
+            Name: adjustment.reason,
+            Value: adjustment.value,
+            Timestamp: moment.utc(raidDate).toISOString(),
+        };
     }
 
     public addAdjustment(adjustment: AdjustmentData) {

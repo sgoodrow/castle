@@ -26,6 +26,7 @@ import {
   openDkpService,
 } from "../../services/openDkpService";
 import { RaidValue } from "../../services/raidValuesService";
+import type { ODKPAdjustment } from "../../services/openDkpService";
 import { PilotCredit } from "./create/pilot-checks";
 
 export interface LootData {
@@ -495,6 +496,11 @@ ${this.attendance}`.split("\n");
 
   public addAdjustment(adjustment: AdjustmentData) {
     this.getRaidTick(1).addAdjustment(adjustment);
+  }
+
+  /** The adjustment as the upload sends it to OpenDKP, from tick 1, where adjustments go. */
+  public odkpAdjustment(adjustment: AdjustmentData): ODKPAdjustment {
+    return this.getRaidTick(1).odkpAdjustment(adjustment, this.ticks[0].uploadDate);
   }
 
   public addPlayer(name: string, tickNumbers: number[]) {
