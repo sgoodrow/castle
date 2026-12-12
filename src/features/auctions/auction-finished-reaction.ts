@@ -22,6 +22,7 @@ import { openDkpService } from "../../services/openDkpService";
 import { isEqDkpPlusEnabled } from "../../shared/util";
 import { getMember } from "../..";
 import { redisClient } from "../../redis/client";
+import { BID_EXAMPLE, parseBid } from "./parse-bid";
 
 const code = "```";
 const finishedEmojis = ["✅", "🏦"];
@@ -177,14 +178,7 @@ class AuctionFinishedReactionAction extends ReactionAction {
   }
 
   private async parseBid(message: string) {
-    const reg = /^(\d+)\s(dkp\s)?(\w+)$/.exec(message);
-    reg?.shift();
-    if (!reg?.length) {
-      throw new Error(`Could not parse bid.
-${this.example}`);
-    }
-    const price = this.getPrice(reg[0]);
-    const name = reg[reg.length - 1];
+    const { price, name } = parseBid(message);
     const character = await this.getCharacter(name);
     if (!character) {
       throw new Error(
@@ -203,31 +197,16 @@ ${this.example}`);
       : this.getCleanThreadName(threadName);
   }
 
-  private getPrice(unparsedPrice: string) {
-    const price = Number(unparsedPrice);
-    if (!Number.isInteger(price) || price < 1) {
-      throw new Error(
-        `The bid (${unparsedPrice}) is not an integer greater than 1.
-${this.example}`
-      );
-    }
-    return price;
-  }
-
   private async getCharacter(unfixedName: string) {
     if (!unfixedName) {
       throw new Error(
         `The bid does not have a character name specified.
-${this.example}`
+${BID_EXAMPLE}`
       );
     }
 
     const name = unfixedName.charAt(0).toUpperCase() + unfixedName.slice(1);
     return await openDkpService.getCharacter(name);
-  }
-
-  private get example() {
-    return `${code}Example: "3 Potatus"${code}`;
   }
 
   getCleanThreadName(threadName: string): string {
