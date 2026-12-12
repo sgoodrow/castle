@@ -173,8 +173,7 @@ export abstract class RaidReportRevision<Args> {
     report: RaidReport,
     args: Args
   ): Promise<string | undefined> {
-    const names = this.attendees(args);
-    if (names.length === 0) {
+    if (!this.changesUploadedRaid(args)) {
       return undefined;
     }
     const raidId =
@@ -182,9 +181,23 @@ export abstract class RaidReportRevision<Args> {
     if (raidId === undefined) {
       return undefined;
     }
+    return this.sendToUploadedRaid(raidId, report, args);
+  }
+
+  /** Whether the edit changes OpenDKP once the raid is uploaded. */
+  protected changesUploadedRaid(args: Args): boolean {
+    return this.attendees(args).length > 0;
+  }
+
+  /** Makes the edit on OpenDKP, once the raid is uploaded. Returns what to tell the deputies. */
+  protected async sendToUploadedRaid(
+    raidId: number,
+    report: RaidReport,
+    args: Args
+  ): Promise<string> {
     return this.describeUploaded(
       raidId,
-      await updateUploadedRaid(raidId, names, () => report)
+      await updateUploadedRaid(raidId, this.attendees(args), () => report)
     );
   }
 

@@ -11,6 +11,7 @@ const odkp = vi.hoisted(() => ({
   getRaid: vi.fn(),
   getRaids: vi.fn(),
   updateRaid: vi.fn(),
+  addAdjustment: vi.fn(),
 }));
 
 vi.mock("../../../config", () => ({
@@ -512,9 +513,44 @@ describe("approving after the raid is uploaded", () => {
     expect(odkp.getRaids).not.toHaveBeenCalled();
   });
 
-  it("leaves the uploaded raid alone for an adjustment, which isn't attendance", async () => {
-    await uploaded([tickData(1, ["Someone"])]);
-    await approve("!adj Someone 5 kill", request("1"));
+  it("adds an adjustment to OpenDKP as the upload would, and says so", async () => {
+    await uploaded([{ ...tickData(1, ["Someone"]), note: "Vindi kill" }, tickData(2, ["Someone"])]);
+    const message = request("1");
+
+    await approve("!adj Chardox 0.2 NL", message);
+
     expect(odkp.getRaid).not.toHaveBeenCalled();
+    expect(odkp.updateRaid).not.toHaveBeenCalled();
+    expect(odkp.addAdjustment).toHaveBeenCalledTimes(1);
+    expect(odkp.addAdjustment).toHaveBeenCalledWith({
+      Character: { Name: "Chardox" },
+      Description: " (Vindi kill)",
+      Name: "NL",
+      Value: 0.2,
+      Timestamp: "2026-10-20T12:00:00.000Z",
+    });
+    expect(savedTicks()[0].adjustments).toEqual([{ player: "Chardox", value: 0.2, reason: "NL" }]);
+    expect(message.react).toHaveBeenCalledWith("✅");
+    expect(message.reply).toHaveBeenCalledWith('Added Chardox\'s 0.2 DKP adjustment "NL" on OpenDKP.');
+  });
+
+  it("says so when an adjustment can't be added to OpenDKP", async () => {
+    await uploaded([tickData(1, ["Someone"])]);
+    odkp.addAdjustment.mockRejectedValue(new Error("Request failed with status code 500"));
+    const message = request("1");
+
+    await approve("!adj Someone 5 kill", message);
+
+    expect(message.react).toHaveBeenCalledWith("⚠️");
+    expect(message.react).not.toHaveBeenCalledWith("✅");
+    expect(message.reply.mock.calls[0][0]).toContain("please change it on OpenDKP");
+  });
+
+  it("leaves OpenDKP alone for an adjustment before the raid is uploaded", async () => {
+    await save([tickData(1, ["Someone"])]);
+    const message = request("1");
+    await approve("!adj Someone 5 kill", message);
+    expect(odkp.addAdjustment).not.toHaveBeenCalled();
+    expect(message.reply).not.toHaveBeenCalled();
   });
 });
