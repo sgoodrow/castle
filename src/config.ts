@@ -95,6 +95,8 @@ export const {
   eqnotifyChannelId,
   raidChatChannelId,
   TELEGRAM_BOT_TOKEN,
+  blockApiUrl,
+  blockApiKey,
 } = process.env as {
   /**
    * [Optional] PostgreSQL DB connection URL. Defaults to gitpod development DB.
@@ -317,9 +319,28 @@ export const {
    * alerts to Telegram subscribers. If unset, Telegram delivery is disabled.
    */
   TELEGRAM_BOT_TOKEN?: string;
+
+  /**
+   * [Optional] The Block API's root, which /price reads /auction prices from. Defaults to where it's
+   * hosted now (blockApiRoot).
+   */
+  blockApiUrl?: string;
+
+  /**
+   * [Optional] API key for The Block API, from its Account & API keys page.
+   */
+  blockApiKey?: string;
 };
 
 export const rteRequireOpenTarget = RTE_REQUIRE_OPEN_TARGET !== "false";
+
+/**
+ * The Block API's root, without its /v1 or a trailing slash.
+ */
+export const blockApiRoot = (blockApiUrl || "https://eq.hendel.dev").replace(
+  /\/+$/,
+  ""
+);
 
 /**
  * Channel EQNotify watches for batphones. Falls back to the batphone channel.
