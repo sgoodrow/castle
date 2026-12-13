@@ -71,7 +71,7 @@ interface World {
   told: { to: string; text: string }[]; // what the bot answered a member's button press, only to them
   discordDown: boolean;
   dmsDown: boolean; // DMs fail for a reason other than the member's settings
-  // What the bot answered members' slash commands, in the channel for everyone to see.
+  // What the bot answered members' slash commands.
   answers: Answer[];
   offered: Record<string, string[]>; // the names autocomplete last offered each member
   block: {
@@ -86,6 +86,7 @@ interface World {
 
 export interface Answer {
   to: string;
+  onlyToThem: boolean; // only the member who ran the command sees it
   text: string;
   embeds: {
     title?: string;

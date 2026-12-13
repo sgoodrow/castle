@@ -1,8 +1,8 @@
 Feature: Checking an item's price
   A raider runs /price with an item's name to see what it sells for on Green: the median price players
   ask in /auction, what buyers offer, the range most asks fall in, who posted it in the last 7 days, and a
-  chart of the year's posts. Prices come from The Block API. The answer is posted in the
-  channel for everyone to see. While a raider types the name, /price offers the catalog's item names.
+  chart of the year's posts. Prices come from The Block API. Only the raider who ran /price sees
+  the answer. While a raider types the name, /price offers the catalog's item names.
 
   Background:
     Given Rhea is a Castle raider
@@ -42,6 +42,7 @@ Feature: Checking an item's price
       """
     And Rhea's answer is footed "Green · platinum asked in /auction"
     And Rhea's answer has a price chart
+    And Only Rhea sees the answer
 
   Scenario: Only the first five traders on a side are named
     Given The Block API has Cloak of Flames's Green market:

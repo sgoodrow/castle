@@ -115,7 +115,7 @@ class PriceCommand extends SimpleCommand {
     }
     const item = interaction.options.getString(ITEM, true);
     const market = await greenMarket(item);
-    // Not what was typed: the answer is public, and it could @mention.
+    // Not what was typed: it could @mention.
     if (!market) {
       throw new Error(
         "No item has that name. Pick one from the list as you type it."
@@ -136,6 +136,5 @@ class PriceCommand extends SimpleCommand {
 
 export const priceCommand = new PriceCommand(
   "price",
-  "What an item sells for on Green, from /auction",
-  false
+  "What an item sells for on Green, from /auction"
 );
