@@ -2,8 +2,8 @@
 # The image Release builds in GitHub Actions and deploys to Dokku with `git:from-image`. Dokku reads
 # the Procfile and app.json from /app, and runs Procfile commands as plain argv (no shell).
 FROM node:22.22.2-bookworm-slim AS base
-# Prisma's engines need OpenSSL.
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+# Prisma's engines need OpenSSL; /price's charts need a font.
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 # Production dependencies: a cached layer until the lockfile or schema changes. devDependencies are

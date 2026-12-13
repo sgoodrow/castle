@@ -8,6 +8,7 @@ import type { PrismaPublicAccounts } from "../services/bot/bot-prisma";
 import {
   BOT_ID,
   closedDms,
+  type Answer,
   newId,
   post,
   world,
@@ -268,7 +269,7 @@ export const steps = ({ defineStep: step }: { defineStep: DefineStep }) => {
 
   // ---------- members ----------
   step(
-    /^(\w+) is a Castle (member|banker|officer|mod|jeweler)$/,
+    /^(\w+) is a Castle (member|banker|officer|mod|jeweler|raider)$/,
     (name: string, role: string) => {
       world.members[name] = {
         id: newId(),
@@ -958,6 +959,181 @@ export const steps = ({ defineStep: step }: { defineStep: DefineStep }) => {
         });
       expect(lines.reduce((a, b) => a + b, 0)).toBe(Number(n));
     }
+  );
+
+  // ---------- /price ----------
+  step(
+    /^The Block API's catalog has these items:$/,
+    (table: Record<string, string>[]) => {
+      world.block.items = table.map((r) => r.name!);
+    }
+  );
+  // The API's answer for the item, with whatever the scenario leaves out empty.
+  step(
+    /^The Block API has (.+)'s Green market:$/,
+    (name: string, json: string) => {
+      world.block.markets[name.toLowerCase()] = {
+        name,
+        price_pp: null,
+        price_window: null,
+        price_listings: null,
+        wts: null,
+        wtb: null,
+        active: { sellers: [], buyers: [] },
+        auctions: [],
+        ...JSON.parse(json),
+      };
+    }
+  );
+  step(
+    /^The Block API knows "(.*)" as (.+)$/,
+    (alias: string, name: string) => {
+      world.block.markets[alias.toLowerCase()] =
+        world.block.markets[name.toLowerCase()]!;
+    }
+  );
+  step(
+    /^(.+) was posted for sale for (\d+) on each of the last (\d+) days$/,
+    (name: string, price: string, days: string) => {
+      const market = world.block.markets[name.toLowerCase()] as {
+        auctions: object[];
+      };
+      for (let i = Number(days) - 1; i >= 0; i--) {
+        market.auctions.push({
+          timestamp: new Date(Date.now() - daysAgo(String(i))).toISOString(),
+          side: "wts",
+          price: Number(price),
+          sender: "Seller",
+        });
+      }
+    }
+  );
+  step(/^The Block API can't be reached$/, () => {
+    world.block.down = true;
+  });
+  step(/^The Block API was asked nothing$/, () =>
+    expect(world.block.asked).toEqual([])
+  );
+  step(/^(\w+) runs \/price for "(.*)"$/, async (by: string, item: string) => {
+    const { interactionCreateListener } =
+      await import("../listeners/interaction-create-listener");
+    const runner = member(by);
+    const state = { deferred: false, replied: false };
+    const answer = async (
+      reply:
+        | string
+        | {
+            content?: string;
+            embeds?: { toJSON: () => Answer["embeds"][number] }[];
+            files?: { name: string; attachment: Buffer }[];
+          }
+    ) => {
+      const r = typeof reply === "string" ? { content: reply } : reply;
+      world.answers.push({
+        to: by,
+        text: r.content ?? "",
+        embeds: (r.embeds ?? []).map((e) => e.toJSON()),
+        files: (r.files ?? []).map((f) => ({
+          name: f.name,
+          png: f.attachment,
+        })),
+      });
+    };
+    // A slash command as discord.js gives it.
+    const interaction = {
+      isAutocomplete: () => false,
+      isButton: () => false,
+      isChatInputCommand: () => true,
+      commandName: "price",
+      createdTimestamp: Date.now(),
+      get deferred() {
+        return state.deferred;
+      },
+      get replied() {
+        return state.replied;
+      },
+      options: {
+        getSubcommand: () => null,
+        getSubcommandGroup: () => null,
+        getString: () => item,
+      },
+      member: {
+        roles: {
+          cache: { has: (role: string) => runner.roles.includes(role) },
+        },
+      },
+      user: { id: runner.id },
+      deferReply: async () => {
+        state.deferred = true;
+      },
+      editReply: answer,
+      reply: async (reply: string) => {
+        state.replied = true;
+        await answer(reply);
+      },
+    };
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await interactionCreateListener(interaction as never);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+  const answerTo = (name: string) => {
+    const answers = world.answers.filter((a) => a.to === name);
+    expect(answers).toHaveLength(1);
+    return answers[0]!;
+  };
+  step(/^(\w+) is answered "(.*)"$/, (name: string, text: string) =>
+    expect(answerTo(name)).toMatchObject({ text, embeds: [] })
+  );
+  step(/^(\w+)'s answer is titled "(.*)"$/, (name: string, title: string) =>
+    expect(answerTo(name).embeds[0]?.title).toBe(title)
+  );
+  step(/^(\w+)'s answer says:$/, (name: string, text: string) =>
+    expect(answerTo(name).embeds[0]?.description).toBe(text)
+  );
+  step(/^(\w+)'s answer is footed "(.*)"$/, (name: string, text: string) =>
+    expect(answerTo(name).embeds[0]?.footer?.text).toBe(text)
+  );
+  step(/^(\w+)'s answer has a price chart$/, (name: string) => {
+    const { embeds, files } = answerTo(name);
+    expect(files.map((f) => f.name)).toEqual(["price-chart.png"]);
+    expect(files[0]!.png.subarray(1, 4).toString()).toBe("PNG");
+    expect(embeds[0]?.image?.url).toBe("attachment://price-chart.png");
+  });
+  step(/^(\w+)'s answer has no chart$/, (name: string) => {
+    const { embeds, files } = answerTo(name);
+    expect(files).toEqual([]);
+    expect(embeds[0]?.image).toBeUndefined();
+  });
+  step(
+    /^(\w+) types "(.*)" for \/price's item$/,
+    async (by: string, typed: string) => {
+      const { interactionCreateListener } =
+        await import("../listeners/interaction-create-listener");
+      // The listener doesn't wait for autocomplete, so the step waits for its answer, or its error.
+      const offered = new Promise<string[]>((resolve, reject) => {
+        const errors = vi.spyOn(console, "error").mockImplementation((e) => {
+          reject(e);
+        });
+        world.restore.push(() => errors.mockRestore());
+        void interactionCreateListener({
+          isAutocomplete: () => true,
+          commandName: "price",
+          options: {
+            getFocused: (full?: boolean) =>
+              full ? { name: "item", value: typed } : typed,
+          },
+          respond: async (choices: { name: string }[]) =>
+            resolve(choices.map((c) => c.name)),
+        } as never);
+      });
+      world.offered[by] = await offered;
+    }
+  );
+  step(/^(\w+) is offered "(.*)"$/, (name: string, names: string) =>
+    expect(world.offered[name]).toEqual(names.split(", "))
   );
 
   // ---------- the bot ----------

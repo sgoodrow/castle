@@ -25,6 +25,7 @@
     "@discordjs/voice": "^0.19.2",
     "@google-cloud/local-auth": "^2.1.0",
     "@prisma/client": "^5.1.0",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/moment-timezone": "^0.5.30",
     "@types/pg": "^8.6.5",
     "async-mutex": "^0.4.0",

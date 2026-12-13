@@ -1,5 +1,5 @@
-// What's outside the bot, as each scenario sets it up, and what the bot did to it: Discord and the
-// Google Sheets it reads. The database is real (database.ts).
+// What's outside the bot, as each scenario sets it up, and what the bot did to it: Discord, the
+// Google Sheets it reads and The Block API. The database is real (database.ts).
 import { Collection } from "discord.js";
 import { emptyTables } from "./database";
 
@@ -22,6 +22,7 @@ export const ENV = {
   guardRoleId: "guard",
   bankerRoleId: "banker",
   raiderRoleId: "raider",
+  blockApiUrl: "https://block-api.test",
 };
 
 export type Row = Record<string, string> & { rowIndex: number };
@@ -70,8 +71,29 @@ interface World {
   told: { to: string; text: string }[]; // what the bot answered a member's button press, only to them
   discordDown: boolean;
   dmsDown: boolean; // DMs fail for a reason other than the member's settings
+  // What the bot answered members' slash commands, in the channel for everyone to see.
+  answers: Answer[];
+  offered: Record<string, string[]>; // the names autocomplete last offered each member
+  block: {
+    items: string[]; // the catalog's names
+    markets: Record<string, object>; // each item's Green market, by each name it goes by, lowercased
+    down: boolean;
+    asked: string[]; // the paths the bot asked for
+  };
   logs: string[];
   restore: (() => unknown)[]; // undone after the scenario, last first
+}
+
+export interface Answer {
+  to: string;
+  text: string;
+  embeds: {
+    title?: string;
+    description?: string;
+    footer?: { text: string };
+    image?: { url: string };
+  }[];
+  files: { name: string; png: Buffer }[];
 }
 export let world: World;
 
@@ -84,6 +106,9 @@ export async function reset() {
     told: [],
     discordDown: false,
     dmsDown: false,
+    answers: [],
+    offered: {},
+    block: { items: [], markets: {}, down: false, asked: [] },
     logs: [],
     restore: [],
   };
@@ -92,6 +117,8 @@ export async function reset() {
     .spyOn(console, "log")
     .mockImplementation((s: unknown) => void world.logs.push(String(s)));
   world.restore.push(() => log.mockRestore());
+  vi.stubGlobal("fetch", blockApi(globalThis.fetch));
+  world.restore.push(() => vi.unstubAllGlobals());
   // The bot's own clock: its loops run when a scenario says time passes.
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
   world.restore.push(() => {
@@ -214,6 +241,36 @@ export async function discord() {
     getMembers: async () => [],
   };
 }
+
+// The Block API, at the blockApiUrl above, as the bot fetches it. Other hosts are fetched for real.
+const blockApi =
+  (realFetch: typeof fetch) =>
+  async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (url.origin !== ENV.blockApiUrl) return realFetch(input, init);
+    world.block.asked.push(url.pathname + url.search);
+    if (world.block.down) throw new TypeError("fetch failed");
+    const json = (status: number, body: object) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
+    if (url.pathname === "/v1/items") {
+      return json(200, {
+        items: world.block.items.map((name, id) => ({ id, name })),
+      });
+    }
+    const market = url.pathname.match(/^\/v1\/items\/([^/]+)\/market$/);
+    if (!market) return json(404, { detail: "Not Found" });
+    if (url.searchParams.get("server") !== "green") {
+      return json(422, { detail: "Unknown server" });
+    }
+    const name = decodeURIComponent(market[1]!);
+    const found = world.block.markets[name.toLowerCase()];
+    return found
+      ? json(200, found)
+      : json(404, { detail: `No item named '${name}'.` });
+  };
 
 // Google Sheets, as google-spreadsheet reads them.
 export function sheets() {
