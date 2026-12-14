@@ -12,7 +12,12 @@ import {
   guildScheduledEventListener,
   guildScheduledEventStartedListener,
 } from "./listeners/guild-scheduled-event-listener";
-import { redisChannels, redisClient, redisListener } from "./redis/client";
+import {
+  redisChannels,
+  redisClient,
+  redisListener,
+  redisListenerConnected,
+} from "./redis/client";
 import { updateRaidReport } from "./features/dkp-records/update/update-raid-report";
 import { guildMemberUpdateListener } from "./listeners/guild-member-update-listener";
 import "reflect-metadata";
@@ -175,7 +180,11 @@ client.rest.on(RESTEvents.RateLimited, ({ route, timeToReset, global }) =>
 
 registerSlashCommands();
 
-redisListener.pSubscribe(redisChannels.raidReportChange(), updateRaidReport);
+redisListenerConnected
+  .then(() =>
+    redisListener.pSubscribe(redisChannels.raidReportChange(), updateRaidReport)
+  )
+  .catch((err) => console.error("Could not subscribe to raid report changes", err));
 
 export const prismaClient = new PrismaClient();
 prismaClient.$connect();
