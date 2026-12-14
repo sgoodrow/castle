@@ -1,6 +1,7 @@
 // The steps the bot's features are written in. Each is what the guild's members, its officers or
 // the sheets they keep do or see. The bot's own code runs for real, on a real database; only Discord
 // and Google Sheets are stand-ins (world.ts).
+import { MessageFlags } from "discord.js";
 import { DAYS } from "../shared/time";
 import { prismaClient } from "..";
 import type { DefineStep } from "../testing/gherkin";
@@ -1018,7 +1019,7 @@ export const steps = ({ defineStep: step }: { defineStep: DefineStep }) => {
     const { interactionCreateListener } =
       await import("../listeners/interaction-create-listener");
     const runner = member(by);
-    const state = { deferred: false, replied: false };
+    const state = { deferred: false, replied: false, ephemeral: false };
     const answer = async (
       reply:
         | string
@@ -1031,6 +1032,7 @@ export const steps = ({ defineStep: step }: { defineStep: DefineStep }) => {
       const r = typeof reply === "string" ? { content: reply } : reply;
       world.answers.push({
         to: by,
+        onlyToThem: state.ephemeral,
         text: r.content ?? "",
         embeds: (r.embeds ?? []).map((e) => e.toJSON()),
         files: (r.files ?? []).map((f) => ({
@@ -1063,8 +1065,9 @@ export const steps = ({ defineStep: step }: { defineStep: DefineStep }) => {
         },
       },
       user: { id: runner.id },
-      deferReply: async () => {
+      deferReply: async ({ flags }: { flags?: number } = {}) => {
         state.deferred = true;
+        state.ephemeral = flags === MessageFlags.Ephemeral;
       },
       editReply: answer,
       reply: async (reply: string) => {
@@ -1092,6 +1095,9 @@ export const steps = ({ defineStep: step }: { defineStep: DefineStep }) => {
   );
   step(/^(\w+)'s answer says:$/, (name: string, text: string) =>
     expect(answerTo(name).embeds[0]?.description).toBe(text)
+  );
+  step(/^Only (\w+) sees the answer$/, (name: string) =>
+    expect(answerTo(name).onlyToThem).toBe(true)
   );
   step(/^(\w+)'s answer is footed "(.*)"$/, (name: string, text: string) =>
     expect(answerTo(name).embeds[0]?.footer?.text).toBe(text)
