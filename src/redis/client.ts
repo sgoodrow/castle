@@ -20,12 +20,14 @@ try {
 }
 
 export const redisListener = redisClient.duplicate();
-try {
-  redisListener.connect();
-  redisListener.on("error", onError);
-} catch (err) {
-  console.error(err);
-}
+redisListener.on("error", onError);
+
+/**
+ * Subscribe only after this resolves. node-redis drops a subscription's message handler if the
+ * first connect attempt times out while the subscription is still queued, so every message after
+ * fails to decode ("Cannot read properties of undefined (reading 'value')") and is never handled.
+ */
+export const redisListenerConnected = redisListener.connect();
 
 // flush utility
 export const flushKeys = async (pattern: string) => {
