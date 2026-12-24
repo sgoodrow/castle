@@ -90,6 +90,8 @@ export class RequestClassSubcommand extends Subcommand {
           firstBot,
           interaction.member?.roles as GuildMemberRoleManager
         );
+        const components =
+          await publicAccounts.getBotParkButtonComponents(firstBot);
 
         await interaction.editReply({
           content: `Your name has been added to the public bot sheet along with a timestamp.
@@ -99,6 +101,7 @@ export class RequestClassSubcommand extends Subcommand {
 **Password:** ${spoiler(details.password)}
   
 Please use \`/bot park <name> <location if you moved it>\` when you are finished in order to automatically remove your details from the public sheet.`,
+          components,
         });
 
         // Update public record

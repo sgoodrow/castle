@@ -9,9 +9,11 @@ import { Class } from "../../shared/classes";
 import LRUCache from "lru-cache";
 import { MINUTES } from "../../shared/time";
 import {
+  ActionRowBuilder,
   ApplicationCommandOptionChoiceData,
   CommandInteraction,
   GuildMemberRoleManager,
+  MessageActionRowComponentBuilder,
   MessageComponentInteraction,
 } from "discord.js";
 import { truncate } from "lodash";
@@ -47,6 +49,11 @@ export class SheetPublicAccountService implements IPublicAccountService {
     interaction: MessageComponentInteraction | CommandInteraction
   ): Promise<void> {
     throw new Error("Method not implemented.");
+  }
+  async getBotParkButtonComponents(): Promise<
+    ActionRowBuilder<MessageActionRowComponentBuilder>[]
+  > {
+    return [];
   }
   getBotsForBatphone(location: string): Promise<bot[]> {
     throw new Error("Method not implemented.");

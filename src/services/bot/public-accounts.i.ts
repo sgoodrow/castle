@@ -1,8 +1,10 @@
 import {
+  ActionRowBuilder,
   ApplicationCommandOptionChoiceData,
   ButtonInteraction,
   CommandInteraction,
   GuildMemberRoleManager,
+  MessageActionRowComponentBuilder,
   MessageComponentInteraction,
   MessageInteraction,
 } from "discord.js";
@@ -37,4 +39,7 @@ export interface IPublicAccountService {
     name: string,
     interaction: MessageComponentInteraction | CommandInteraction
   ): Promise<void>;
+  getBotParkButtonComponents(
+    name: string
+  ): Promise<ActionRowBuilder<MessageActionRowComponentBuilder>[]>;
 }

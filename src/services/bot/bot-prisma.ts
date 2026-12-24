@@ -152,20 +152,22 @@ export class PrismaPublicAccounts implements IPublicAccountService {
     ]);
   }
 
-  async getBotParkButtonComponents(name: string) {
+  async getBotParkButtonComponents(
+    name: string
+  ): Promise<ActionRowBuilder<MessageActionRowComponentBuilder>[]> {
     const components: ActionRowBuilder<MessageActionRowComponentBuilder>[] = [];
-    const row = new ActionRowBuilder<MessageActionRowComponentBuilder>({
-      type: ComponentType.ActionRow,
-      components: [],
-    });
-    components.push(row);
 
     try {
       const bot = await this.getBotByName(name);
       if (bot) {
+        const row = new ActionRowBuilder<MessageActionRowComponentBuilder>({
+          type: ComponentType.ActionRow,
+          components: [],
+        });
         row.addComponents(
-          new ParkBotButtonCommand(`parkbot_${name}`).getButtonBuilder(bot)
+          new ParkBotButtonCommand(`parkbot_${bot.name}`).getButtonBuilder(bot)
         );
+        components.push(row);
       }
     } catch {}
     return components;
